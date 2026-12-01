@@ -475,7 +475,7 @@ export function OcrInput({org, fields, members, disabled, onSaved}: {
       </div>
       {!doc && <p>수출신고필증 PDF를 올려 주세요. <strong>UNI-PASS 전자 PDF</strong>를 사용하면 더 정확하게 추출할 수 있습니다.</p>}
       <p>등록하기 전에 <strong>모든 추출값을 원본과 반드시 대조</strong>하고, 빠지거나 잘못 읽힌 값은 수정하세요. 금액과 순중량의 원본 확인란을 체크한 뒤 승인하세요.</p></>}
-      {busy && <p role="status">PDF 또는 승인 요청을 처리하고 있습니다…</p>}
+      {busy && <p role="status" className="ocr-processing">PDF 또는 승인 요청을 처리하고 있습니다…<span className="ocr-processing-dot" aria-hidden="true"/></p>}
       {message && <p role="alert">{message}</p>}
       {doc && <>
         <p><strong>{name}</strong> · {doc.pages.length}쪽 · 검토 품목 {rows.length}개</p>

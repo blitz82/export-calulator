@@ -15,11 +15,11 @@ test('effective periods use explicit basis, retain annual caps and reject overla
   await periods.getByRole('button',{name:'기간별 단가 추가',exact:true}).click()
   const second=periods.locator('article.report-source').nth(1)
   await second.getByLabel('기간 이름',{exact:true}).fill('하반기 기준');await second.getByLabel('시행 시작일',{exact:true}).fill('2027-07-01');await second.getByLabel('kg당 단가 (원)',{exact:true}).fill('200')
-  await page.getByLabel('지원기준·배정 변경 사유',{exact:true}).fill('격리된 2027년 기간별 기준 시연')
+  await page.getByLabel('지원기준·배정 변경 사유 (수정 시 필수)',{exact:true}).fill('격리된 2027년 기간별 기준 시연')
   await page.getByRole('button',{name:'지원기준·배정액 저장',exact:true}).click();await expect(page.getByRole('status')).toContainText('저장 완료')
   const headers={'x-epms-token':(await(await request.get('/api/session')).json()).token}
   const data=await(await request.get('/api/org/1/support-budgets/2027',{headers})).json();expect(data.plan.data.date_basis).toBe('선적일');expect(data.plan.data.periods.map((p:{unit_price:string})=>p.unit_price)).toEqual(['100','200'])
-  await second.getByLabel('시행 시작일',{exact:true}).fill('2027-06-30');await page.getByLabel('지원기준·배정 변경 사유',{exact:true}).fill('겹침 차단 검증')
+  await second.getByLabel('시행 시작일',{exact:true}).fill('2027-06-30');await page.getByLabel('지원기준·배정 변경 사유 (수정 시 필수)',{exact:true}).fill('겹침 차단 검증')
   await page.getByRole('button',{name:'지원기준·배정액 저장',exact:true}).click();await expect(page.getByRole('status')).toContainText('겹침')
   await page.screenshot({path:'output/workflow-support-periods.png',fullPage:true})
 })

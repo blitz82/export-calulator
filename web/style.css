@@ -245,6 +245,10 @@ aside :is(button,summary,a):focus-visible { outline-color:#e5f0e8; }
 .ocr-dialog > p { margin: 8px 0; }
 .ocr-upload { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; padding: 20px; border: 2px dashed var(--control-border); border-radius: var(--panel-radius); background: #f6f8f6; }
 .ocr-upload-active { border-color: var(--primary); background: #e4f2e9; }
+.ocr-processing { display: flex; align-items: center; gap: 8px; }
+.ocr-processing-dot { display: inline-block; flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); animation: ocr-processing-pulse 1.2s ease-in-out infinite; }
+@keyframes ocr-processing-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .ocr-processing-dot { animation: none; } }
 .ocr-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .ocr-panels section { min-width: 0; }
 .ocr-page { height: min(65vh, 760px); overflow: auto; border: 1px solid #ccc; background: #eee; }

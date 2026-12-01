@@ -19,7 +19,7 @@ test('PDF evidence → source and paid cost → split connections → saved calc
   const doc=(await(await request.post('/api/org/1/settlements/documents/upload?name=지정.pdf&kind=시설지정',{headers,data:pdf()})).json()).id
   expect((await request.post('/api/org/1/sorting/facilities',{headers,data:{name:'사과 공동선별장',product:'사과',member_number:ms[0][1],designation:'테스트지정',valid_from:'2025-01-01',valid_to:'2027-12-31',evidence_id:doc}})).ok()).toBeTruthy()
   const contractDoc=(await(await request.post('/api/org/1/contracts/documents/upload?name=계약.pdf',{headers,data:pdf()})).json()).id
-  expect((await request.post('/api/org/1/contracts',{headers,data:{title:'수출 계약',kind:'공급',producer_id:1,exporter_id:2,document_id:contractDoc,signed:'2025-01-01',start:'2025-01-01',end:'2027-12-31',reason:'합성 검증'}})).ok()).toBeTruthy()
+  expect((await request.post('/api/org/1/contracts',{headers,data:{title:'수출 계약',kind:'공급',review:'확인 완료',evidence_pages:{parties:1},producer_id:1,exporter_id:2,document_id:contractDoc,signed:'2025-01-01',start:'2025-01-01',end:'2027-12-31',reason:'합성 검증'}})).ok()).toBeTruthy()
   for(const [line,kg] of [['001','600'],['002','400']]){
     const values={number:'12345-26-123456',line,version:'1',declared:'2026-07-02',shipped:'2026-07-03',usd:'100',kg,hs:'0808100000',scope:'대상',status:'유효',maker:ms[0][1],maker_name:ms[0][0],maker_state:'회원 대조',owner:ms[1][1],owner_name:ms[1][0],owner_state:'회원 대조',agent:ms[1][1],agent_name:ms[1][0],agent_state:'회원 대조'}
     expect((await(await request.post('/api/org/1/data/lines',{headers,data:[{values}]})).json())[0].row).toBeTruthy()
