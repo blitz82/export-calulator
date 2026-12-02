@@ -1,0 +1,12 @@
+[
+  {
+    "file": "libiconv-1.18.tar.gz",
+    "url": "https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz",
+    "sha256": "3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8"
+  },
+  {
+    "file": "libiconv-conda-recipe.zip",
+    "url": "https://codeload.github.com/conda-forge/libiconv-feedstock/zip/4a9d928b0cc126a4dbc789013d49b046f9e68e70",
+    "sha256": "fb3e8e1353440ea4cd7b73fccad28d5bbdf749ce7eb923395920eb4c305914f9"
+  }
+]

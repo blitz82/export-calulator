@@ -82,6 +82,13 @@ def python_components(target, analysis):
                 raise ValueError("Verified proxy_tools license text has been modified.")
             notices.append(copy_notice(original, Path("python", name, dist.version, "LICENSE.txt"), target))
             expression = "BSD-2-Clause"
+        if name == "tesserocr":
+            source = ROOT / "licenses/upstream/ocr/tesserocr-2.13.0/SOURCE.json"
+            notices.append(copy_notice(source, Path("python/tesserocr/SOURCE.json"), target))
+            native_sources = ROOT / "licenses/upstream/ocr/native-sources"
+            for source in sorted(native_sources.iterdir()):
+                if source.is_file():
+                    notices.append(copy_notice(source, Path("python/tesserocr/native-sources", source.name), target))
         yield dict(name=dist.name, version=dist.version, purl=f"pkg:pypi/{name}@{dist.version}",
                    ref=f"pypi:{name}", edges=[f"pypi:{canonical_name(item.name)}" for item in requirements],
                    direct=name in direct, observed=name in detected,
@@ -163,6 +170,13 @@ def collect(destination, variant, analysis=None):
     dist = ROOT / "dist" if variant == "development" else destination / "_internal" / "dist"
     observed = bundle_packages(dist)
     components = sorted([*python_components(licenses, analysis), *js_components(licenses, observed)], key=lambda item: item["name"])
+    model_dir = ROOT / "epms/tessdata"
+    model_record = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
+    model_notice = copy_notice(model_dir / "LICENSE", Path("ocr-models/LICENSE"), licenses)
+    model_source = copy_notice(model_dir / "manifest.json", Path("ocr-models/SOURCE.json"), licenses)
+    components.append(dict(name="Tesseract Korean and English language models", version=model_record["commit"],
+                           license="Apache-2.0", notices=[model_notice, model_source],
+                           ref="runtime:tessdata", direct=True, observed=True, supplier="Tesseract OCR"))
     pdfium = next((item for item in components if item["ref"] == "pypi:pypdfium2"), None)
     runtime_json = (Path(metadata.distribution("pypdfium2").locate_file("pypdfium2_raw/version.json"))
                     if variant == "development" else destination / "_internal/pypdfium2_raw/version.json")
@@ -174,12 +188,12 @@ def collect(destination, variant, analysis=None):
                                ref="runtime:pdfium", observed=True))
     binaries = []
     if variant == "portable":
-        credits = destination / "WebView2" / "show_third_party_software_licenses.bat"
+        credits = destination / "_internal/WebView2" / "show_third_party_software_licenses.bat"
         terms = ROOT / "licenses/upstream/runtime/WebView2-Fixed-Version-LICENSE.html"
         notices = [copy_notice(terms, Path("runtime", terms.name), licenses)]
         if credits.is_file():
             notices.append(copy_notice(credits, Path("runtime", "WebView2-show-credits.bat"), licenses))
-        executable = destination / "WebView2" / "msedgewebview2.exe"
+        executable = destination / "_internal/WebView2" / "msedgewebview2.exe"
         manifests = sorted(executable.parent.glob("*.manifest"))
         version = manifests[0].stem if len(manifests) == 1 else ""
         components.append(dict(name="Microsoft Edge WebView2 Fixed Version Runtime", version=version,
@@ -196,7 +210,7 @@ def collect(destination, variant, analysis=None):
                 binaries.append({"type": "file", "name": name, "bom-ref": f"file:{name}",
                                  "hashes": [{"alg": "SHA-256", "content": sha256(file)}]})
     notices = ["EPMS Third-Party Notices", "", "Inventory from local build inputs. Review pending.",
-               "Windows OCR and Windows PowerShell are provided by the operating system.", ""]
+               "Offline OCR engine and Korean/English language models are bundled; no PowerShell is required.", ""]
     for item in components:
         notices.append(f"{item['name']} {item['version']} | {item['license'] or 'license identifier pending'}")
         notices.extend(f"  licenses/{name}" for name in item["notices"])

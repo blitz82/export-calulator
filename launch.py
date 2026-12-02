@@ -11,6 +11,12 @@ from pathlib import Path
 
 import uvicorn
 
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--ocr-worker":
+    from epms.ocr_worker import main as ocr_worker_main
+    sys.argv = [sys.argv[0], *sys.argv[2:]]
+    ocr_worker_main()
+    sys.exit(0)
+
 from epms.api import create_app
 
 
@@ -75,10 +81,10 @@ def desktop(app, server, listener, port):
     import webview
 
     packaged = getattr(sys, "frozen", False)
-    runtime = (Path(sys.executable).parent / "WebView2" if packaged
+    runtime = (Path(sys.executable).parent / "_internal" / "WebView2" if packaged
                else Path(__file__).resolve().parent / "build" / "WebView2")
     fixed_runtime = (runtime / "msedgewebview2.exe").is_file()
-    if packaged and fixed_runtime and not accept_fixed_runtime_terms(runtime.parent):
+    if packaged and fixed_runtime and not accept_fixed_runtime_terms(Path(sys.executable).parent):
         return
     if fixed_runtime and sys.getwindowsversion().build < 22000:
         # Fixed WebView2 on Windows 10 runs its renderer in an AppContainer.
@@ -115,19 +121,7 @@ def desktop(app, server, listener, port):
         thread.join(timeout=15)
 
 
-def configure_ocr_policy():
-    # Preserve any administrator/user policy; match the old CMD process-only setting.
-    powershell = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
-    result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command",
-                             "if ((Get-ExecutionPolicy -List).Where({$_.ExecutionPolicy -ne 'Undefined'}).Count) { exit 1 }"],
-                            creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True)
-    if result.returncode == 0:
-        os.environ["PSExecutionPolicyPreference"] = "RemoteSigned"
-
-
 def main():
-    if getattr(sys, "frozen", False):
-        configure_ocr_policy()
     os.environ.setdefault("EPMS_SORTING_ENABLED", "1")
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=0)
@@ -135,7 +129,7 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     if not args.no_browser and getattr(sys, "frozen", False):
-        fixed_runtime = Path(sys.executable).parent / "WebView2" / "msedgewebview2.exe"
+        fixed_runtime = Path(sys.executable).parent / "_internal" / "WebView2" / "msedgewebview2.exe"
         if not fixed_runtime.is_file() and not has_webview2():
             show_webview2_download()
             return

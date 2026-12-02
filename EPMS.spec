@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_data_files
 from PyInstaller.utils.hooks import collect_all
-from PyInstaller.utils.hooks import collect_submodules, get_module_file_attribute
+from PyInstaller.utils.hooks import collect_submodules, get_module_file_attribute, collect_delvewheel_libs_directory
 from pathlib import Path
 
 datas = [('dist', 'dist'), ('epms/submission_2027.json', 'epms'),
@@ -13,7 +13,11 @@ hiddenimports = []
 datas += collect_data_files('tzdata')
 datas += collect_data_files('reportlab')
 hiddenimports += collect_submodules('reportlab.pdfbase')
-datas += [('epms/windows_ocr.ps1', 'epms'), ('epms/ocr_unipass.json', 'epms')]
+datas += [('epms/ocr_unipass.json', 'epms'), ('epms/tessdata', 'epms/tessdata')]
+tmp_ret = collect_all('tesserocr')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+datas, binaries = collect_delvewheel_libs_directory('tesserocr', datas=datas, binaries=binaries)
+hiddenimports += ['epms.ocr_worker']
 tmp_ret = collect_all('pypdfium2_raw')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 hiddenimports += collect_submodules('uvicorn')

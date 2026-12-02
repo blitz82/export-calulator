@@ -7,6 +7,30 @@ from PIL import Image
 from epms import ocr, ocr_profiles
 
 
+def test_bundled_ocr_worker_never_invokes_powershell(monkeypatch):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from epms import local_ocr
+
+    payload = {"width": 1200, "height": 1600, "angle": 0, "lines": []}
+    calls = []
+
+    def run(command, **options):
+        calls.append(command)
+        assert command[0] == local_ocr.sys.executable
+        assert 'powershell' not in ' '.join(command).lower()
+        assert Path(command[-2]).read_bytes() == b"test image"
+        assert options["cwd"] == local_ocr.MODEL_DIR
+        assert options["timeout"] == 30
+        Path(command[-1]).write_text(json.dumps(payload), encoding='utf-8')
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(local_ocr.subprocess, "run", run)
+    assert ocr.recognize(b"test image") == (payload, "")
+    assert len(calls) == 1
+
+
 def searchable_pdf():
     stream = b"BT /F1 18 Tf 66 99 Td (DECL-12345) Tj ET"
     objects = [
@@ -235,7 +259,7 @@ def test_pdf_image_layer_triggers_scan_fallback_and_keeps_preview_coordinates(mo
 
     monkeypatch.setattr(ocr, "read_image", scan)
     page, = ocr.extract(output.getvalue())
-    assert page["method"] == "Windows OCR"
+    assert page["method"] == ocr.SCAN_METHOD
     assert page["evidence"][0]["line"]["box"] == pytest.approx((0.6, 0.1, 0.8, 0.3))
 
 

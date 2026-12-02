@@ -548,7 +548,7 @@ export function OcrInput({org, fields, members, disabled, onSaved}: {
           {managing && !!page?.text && <details><summary>추출 문자 보기 · {page.method}</summary><pre>{page.text}</pre></details>}
         </section>
         {managing ? <OcrProfilePanel key={prefix + '/' + doc.id} prefix={prefix} file={doc.id} page={pageNumber}
-          reviewBusy={busy} variant={page?.template?.variant} scan={page?.method?.includes('Windows OCR') ?? false}
+          reviewBusy={busy} variant={page?.template?.variant} scan={page?.method?.includes('OCR') ?? false}
           selection={selection} onBusyChange={setBusy} onPreview={fields=>setProfilePreview({file:doc.id,page:pageNumber,fields})}/>
           : !doc.approved && <section className="ocr-review" aria-label="품목란 검토">
           <div className="ocr-review-heading">

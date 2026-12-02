@@ -42,7 +42,9 @@ def notice_status(text, entries):
 
 def verify_layout(archive, names, prefix, variant, require_build_info):
     required = {
-        "_internal/dist/index.html", "_internal/epms/windows_ocr.ps1", "_internal/epms/ocr_unipass.json",
+        "_internal/dist/index.html", "_internal/epms/ocr_unipass.json",
+        "_internal/epms/tessdata/manifest.json", "_internal/epms/tessdata/kor.traineddata",
+        "_internal/epms/tessdata/eng.traineddata", "_internal/epms/tessdata/osd.traineddata",
         "_internal/epms/migrations/env.py", "_internal/pypdfium2_raw/pdfium.dll",
         "_internal/samples/2027-공식양식.xlsx", "실행 안내.txt", "OCR 안내.md",
     }
@@ -77,8 +79,14 @@ def verify_layout(archive, names, prefix, variant, require_build_info):
         frontend = json.loads(archive.read(prefix + "/_internal/dist/bundle-components.json"))
         if info["inputs"]["package-lock.json"] != frontend["lock_sha256"]:
             raise ValueError("Packaged frontend lockfile hash disagrees with build information.")
+        for name, record in info.get("ocr_engine", {}).get("models", {}).items():
+            data = archive.read(prefix + "/_internal/epms/tessdata/" + name)
+            if hashlib.sha256(data).hexdigest() != record["sha256"]:
+                raise ValueError("Packaged OCR model hash disagrees with build information.")
+        if "_internal/epms/windows_ocr.ps1" in contents:
+            raise ValueError("Obsolete PowerShell OCR helper must not ship in unified packages.")
         if variant == "portable":
-            with archive.open(prefix + "/WebView2/msedgewebview2.exe") as stream:
+            with archive.open(prefix + "/_internal/WebView2/msedgewebview2.exe") as stream:
                 if not pe_is_x64(stream):
                     raise ValueError("Packaged WebView2 runtime is not Windows x64.")
                 stream.seek(0)
@@ -126,7 +134,7 @@ def verify_zip(path, variant, bom_path, *, require_build_info=False):
             raise ValueError("A packaged notice is missing.")
         notices = notice_status(archive.read(prefix + "/THIRD_PARTY_NOTICES.txt").decode("utf-8"),
                                 {name.removeprefix(prefix + "/") for name in names if name.startswith(prefix + "/")})
-        webview = prefix + "/WebView2/msedgewebview2.exe" in names
+        webview = prefix + "/_internal/WebView2/msedgewebview2.exe" in names
         if webview != (variant == "portable"):
             raise ValueError("WebView2 runtime does not match the ZIP variant.")
         layout = verify_layout(archive, names, prefix, variant, require_build_info)

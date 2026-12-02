@@ -359,7 +359,7 @@ def test_scan_profile_fills_missing_numeric_fields_on_matching_single_item_pdf(t
             rows[0][0]["usd"] = "900"
         if data == b"multi":
             rows.append(({"line": "002"}, {}))
-        return [ocr.extracted_page(1, title, "Windows OCR", "", rows)]
+        return [ocr.extracted_page(1, title, ocr.SCAN_METHOD, "", rows)]
 
     def recognize(_image, box):
         return {"text": crops[tuple(box)], "warning": ""}

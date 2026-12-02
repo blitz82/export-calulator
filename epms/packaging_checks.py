@@ -14,7 +14,8 @@ from epms.oss_inventory import ROOT, sha256
 
 
 REQUIRED_SOURCE = (
-    "EPMS.spec", "launch.py", "epms/windows_ocr.ps1", "epms/ocr_unipass.json",
+    "EPMS.spec", "launch.py", "epms/local_ocr.py", "epms/ocr_worker.py", "epms/ocr_unipass.json",
+    "epms/tessdata/manifest.json", "epms/tessdata/kor.traineddata", "epms/tessdata/eng.traineddata",
     "epms/migrations/env.py", "docs/OCR_REVIEW_WORKFLOW.md", "docs/OPEN_SOURCE_COMPLIANCE.md",
     "docs/OCR_RELEASE_NOTES.md",
 )
@@ -61,6 +62,10 @@ def preflight(variant, webview):
         runtime = {"version": manifests[0].stem, "sha256": sha256(executable)}
     migrations = sorted(path.name for path in (ROOT / "epms/migrations/versions").glob("*.py"))
     template = unipass_template()
+    model_manifest = json.loads((ROOT / "epms/tessdata/manifest.json").read_text(encoding="utf-8"))
+    for name, record in model_manifest["files"].items():
+        if sha256(ROOT / "epms/tessdata" / name) != record["sha256"]:
+            raise ValueError(f"Bundled OCR model hash mismatch: {name}")
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
     if not package.get("version") or lock.get("version") != package["version"]:
@@ -70,6 +75,8 @@ def preflight(variant, webview):
             "pyinstaller": versions["pyinstaller"], "webview2": runtime, "migrations": migrations,
             "ocr_template": {"id": template["id"], "version": template["version"]},
             "ocr_extraction_version": EXTRACTION_VERSION,
+            "ocr_engine": {"name": "Tesseract", "wrapper": versions["tesserocr"],
+                           "models": model_manifest["files"]},
             "inputs": {name: sha256(ROOT / name) for name in (
                 "requirements.txt", "requirements-dev.txt", "package-lock.json", "epms/ocr_unipass.json")}}
 

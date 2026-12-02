@@ -107,7 +107,7 @@ export function OcrProfilePanel({prefix,file,page,variant,scan,selection,reviewB
       <label>인식 방식 <select value={config?.source ?? 'text'} disabled={!config}
         onChange={event=>changeConfig({source:event.target.value==='scan' ? 'scan' : 'text'})}>
         <option value="text">전자 PDF 텍스트</option>
-        <option value="scan">스캔 PDF · Windows OCR</option>
+        <option value="scan">스캔 PDF · 내장 OCR</option>
       </select></label>
       <details>
         <summary>서식 백업 및 이전</summary>

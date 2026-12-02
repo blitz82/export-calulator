@@ -1,0 +1,5 @@
+The official tesserocr wheel dynamically links libiconv 1.18 (LGPL-2.1-only), confirmed through its exported _libiconv_version value 0x0112. The library was not modified by EPMS.
+
+The complete upstream libiconv source and the conda-forge Windows build recipe/patches are included in this directory. See the accompanying SOURCE.json for pinned URLs and SHA-256 hashes. License text is provided with tesserocr's .wheel-licenses/libiconv/COPYING.LIB.
+
+The application can load a compatible replacement DLL rebuilt by the user. Keep its expected hashed filename under _internal/tesserocr.libs. EPMS imposes no restriction on reverse engineering for debugging modifications to the LGPL library. Vendor build recipes and license notices are supplied for replacement/relinking purposes.

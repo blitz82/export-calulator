@@ -3,3 +3,6 @@ requirements.txt -text
 requirements-dev.txt -text
 package-lock.json -text
 epms/ocr_unipass.json -text
+
+epms/tessdata/*.traineddata -text
+epms/tessdata/LICENSE -text

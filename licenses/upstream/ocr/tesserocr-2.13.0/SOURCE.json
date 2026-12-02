@@ -1,0 +1,11 @@
+{
+  "package": "tesserocr",
+  "version": "2.13.0",
+  "wheel": "tesserocr-2.13.0-cp312-cp312-win_amd64.whl",
+  "wheel_sha256": "2659f0ebd5b203e976a738140e1f9ccb25bb22cb672aa6a6efb809ae348551fd",
+  "source": "https://github.com/sirfz/tesserocr/tree/v2.13.0",
+  "engine": "Tesseract 5.5.4",
+  "image_library": "Leptonica 1.87.0",
+  "wheel_includes": "Tesseract, Leptonica, DLL dependencies and upstream license notices",
+  "model_manifest": "epms/tessdata/manifest.json"
+}

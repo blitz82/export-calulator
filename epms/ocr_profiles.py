@@ -135,7 +135,7 @@ def preview(page, profile):
 
 
 def preview_scan(data, result, profile, existing=()):
-    if (result.get("method") != "Windows OCR" or result.get("detected_items", len(result["rows"])) > 1
+    if (result.get("method") not in {"Windows OCR", ocr.SCAN_METHOD} or result.get("detected_items", len(result["rows"])) > 1
             or (result.get("template") or {}).get("variant") != profile.variant):
         return {}
     regions = [region for region in profile.regions if region.field not in existing]

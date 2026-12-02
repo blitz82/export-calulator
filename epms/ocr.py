@@ -3,23 +3,22 @@ import io
 import json
 import math
 import re
-import subprocess
-import sys
-import tempfile
 from contextlib import closing
 from functools import lru_cache
 from pathlib import Path
 from threading import RLock
+from subprocess import TimeoutExpired
 
 from epms import rules
+from epms.local_ocr import METHOD as SCAN_METHOD
 
 MAX_BYTES = 20_000_000
 MAX_PAGES = 30
-EXTRACTION_VERSION = 7
+EXTRACTION_VERSION = 9
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 CORE_FIELDS = {"number", "declared", "line", "hs", "kg", "usd"}
 PDF_LOCK = RLock()  # PDFium calls must be serialized within this process.
-SCRIPT = Path(__file__).with_name("windows_ocr.ps1")
+RESOURCE_DIR = Path(__file__).parent
 NUMBER = r"[0-9]{5}-?[0-9]{2}-?[0-9]{5}(?:[0-9][A-Za-z]|[A-Za-z0-9])"
 DATE = r"(?:[0-9]{8}|[0-9]{4}[./-][0-9]{1,2}[./-][0-9]{1,2})"
 DECIMAL = r"[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?"
@@ -29,7 +28,7 @@ FIELDS = {
     "declared": rf"신고\s*일(?:자)?\s*[:：.•]?\s*({DATE})(?!\d)",
     "shipped": rf"선적\s*일(?:자)?\s*[:：.•]?\s*({DATE})(?!\d)",
     "accepted": rf"(?:신고\s*)?수리\s*일(?:자)?\s*[:：.•]?\s*({DATE})(?!\d)",
-    "hs": r"(?:HS\s*(?:코드|CODE)|세번부호)\s*[:：]?\s*([0-9]{4}[.\s-]?[0-9]{2}[.\s-]?[0-9]{4})(?!\d)",
+    "hs": r"(?:HS\s*(?:코드|CODE)|세\s*번\s*부\s*호)\s*[:：]?\s*([0-9]{4}[.\s-]?[0-9]{2}[.\s-]?[0-9]{4})(?!\d)",
     "fob": rf"(?:품목란\s*)?FOB\s*[:：]?\s*\(?\s*(?:USD|US\$|\$)\s*\)?\s*[:：]?\s*({DECIMAL})(?![\d.,])",
     "kg": rf"순\s*중량\s*[:：]?\s*(?:\(\s*kg\s*\)\s*[:：]?\s*({DECIMAL})(?![\d.,])|({DECIMAL})\s*kg\b)",
 }
@@ -46,7 +45,7 @@ OPTIONAL_OCR_ANCHORS = {
 
 @lru_cache(maxsize=1)
 def unipass_template():
-    return json.loads(SCRIPT.with_name("ocr_unipass.json").read_text(encoding="utf-8"))
+    return json.loads((RESOURCE_DIR / "ocr_unipass.json").read_text(encoding="utf-8"))
 
 
 def spaced(label):
@@ -267,7 +266,7 @@ def unipass_rows(text, locate, method):
         label = template["headerAnchors"][key]
         anchors = [box for box in locate(label) if box[1] < 0.2]
         nearby = {}
-        source = "\n".join(text.splitlines()[:24]) if method == "Windows OCR" else header
+        source = "\n".join(text.splitlines()[:24]) if method in {"Windows OCR", SCAN_METHOD} else header
         for match in re.finditer(pattern, source, re.IGNORECASE):
             value = match[0]
             boxes = [box for box in locate(value) if any(
@@ -327,7 +326,7 @@ def unipass_rows(text, locate, method):
         usd = capture(rf"신고\s*가격\s*\(\s*F\s*O\s*B\s*\)\s*(?:USD|US\$|\$)\s*({DECIMAL})(?![\d.,])", block)
         record(values, evidence, "usd", usd, adjacent(usd, "신고가격(FOB)", excluded_label="총신고가격"))
         record(values, evidence, "serial", capture(r"일\s*련\s*번\s*호\s*[:：]?\s*(\d{1,12})(?!\d)", block))
-        if method == "Windows OCR":
+        if method in {"Windows OCR", SCAN_METHOD}:
             items = list(scan_items(block, locate))
             if len(items) == 1:
                 for key, (raw, boxes) in items[0].items():
@@ -337,7 +336,7 @@ def unipass_rows(text, locate, method):
             values["fob"] = values["usd"]
         if values.keys() - common.keys():
             rows.append((values, evidence))
-    if not boundaries and method == "Windows OCR":
+    if not boundaries and method in {"Windows OCR", SCAN_METHOD}:
         for item in scan_items(text, locate):
             values, evidence = dict(common), dict(common_evidence)
             for key, (raw, boxes) in item.items():
@@ -429,29 +428,14 @@ def page_image(data, page_number, *, is_image=False, rotation=0):
 
 
 def recognize(image):
-    if sys.platform != "win32":
-        return {}, "스캔 OCR은 Windows의 한국어 OCR 언어팩이 필요합니다."
-    with tempfile.TemporaryDirectory(prefix="epms-ocr-") as folder:
-        file = Path(folder) / "page.png"
-        file.write_bytes(image)
-        try:
-            result = subprocess.run(
-                ["powershell.exe", "-NoProfile", "-NonInteractive",
-                 "-File", str(SCRIPT), str(file)],
-                capture_output=True, encoding="utf-8", errors="replace", timeout=15,
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return {}, "Windows OCR을 실행하지 못했습니다. 원본을 보고 입력하세요."
-    if result.returncode:
-        return {}, "Windows OCR을 사용할 수 없습니다. 한국어 OCR 언어팩과 PowerShell 실행 정책을 확인하세요."
+    from epms.local_ocr import recognize as recognize_local
     try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        payload = None
+        payload = recognize_local(image)
+    except (ImportError, OSError, RuntimeError, ValueError, TimeoutExpired):
+        return {}, "내장 OCR 인식을 완료하지 못했습니다. 원본을 보고 입력하거나 PDF를 다시 확인하세요."
     if valid_ocr_payload(payload):
         return payload, ""
-    return {}, "Windows OCR 결과를 읽을 수 없습니다. 원본을 보고 입력하세요."
+    return {}, "내장 OCR 결과를 읽을 수 없습니다. 원본을 보고 입력하세요."
 
 
 def valid_ocr_payload(payload):
@@ -478,8 +462,13 @@ def read_image(image, *, enhance=False):
         return "", [], warning
     payload = dict(payload, lines=spatial_ocr_lines(payload))
     text = "\n".join(line["text"] for line in payload["lines"])[:32000]
+    # Korean OCR tokenizes some printed labels into individual syllables.
+    # Join only known field labels; numeric and company values stay untouched.
+    for label in ("수출신고필증", "신고번호", "신고일자", "신고수리일자", "수리일자",
+                  "선적일자", "세번부호", "순중량", "총중량", "신고가격", "일련번호"):
+        text = re.sub(spaced(label), label, text)
     locate = windows_locator(payload)
-    rows = unipass_rows(text, locate, "Windows OCR")
+    rows = unipass_rows(text, locate, SCAN_METHOD)
     if len(rows) == 1:
         values, evidence = rows[0]
         if not values.get("line"):
@@ -496,7 +485,7 @@ def read_image(image, *, enhance=False):
 
 
 def crop_evidence(payload, region, raw, normalized):
-    source = {"raw": raw, "normalized": normalized, "method": "Windows OCR", "status": "AUTO_FILLED"}
+    source = {"raw": raw, "normalized": normalized, "method": SCAN_METHOD, "status": "AUTO_FILLED"}
     boxes = windows_locator(payload)(raw)
     if len(boxes) == 1:
         left, top, right, bottom = region
@@ -745,7 +734,7 @@ def stitch_continuations(pages):
 def extract(data, *, is_image=False):
     if is_image:
         text, rows, warning = read_image(image_preview(data), enhance=True)
-        return [extracted_page(1, text, "Windows OCR", warning, rows)]
+        return [extracted_page(1, text, SCAN_METHOD, warning, rows)]
     pages = []
     with PDF_LOCK, open_pdf(data) as document:
         if not 1 <= len(document) <= MAX_PAGES:
@@ -760,9 +749,9 @@ def extract(data, *, is_image=False):
                                                               enhance=not rows)
                     scanned = rotate_evidence(scanned, rotation)
                     if not rows and (scanned or (recognized and not text.strip())):
-                        text, method = recognized, "Windows OCR"
+                        text, method = recognized, SCAN_METHOD
                     elif rows and scanned:
-                        method = "PDF 텍스트 + Windows OCR"
+                        method = "PDF 텍스트 + " + SCAN_METHOD
                     rows = merge_rows(rows, scanned)
                 pages.append(extracted_page(index + 1, text, method, warning, rows))
     return stitch_continuations(pages)
