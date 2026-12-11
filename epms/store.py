@@ -1,8 +1,11 @@
 """SQLite persistence and transaction boundaries."""
 import os
+import sqlite3
 import sys
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 from alembic import command
@@ -62,6 +65,28 @@ audit = Table("audit_logs", metadata, Column("id", Integer, primary_key=True),
 
 def now():
     return datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds")
+
+
+BACKUP_ERROR = "백업 파일을 저장할 수 없습니다. backup 폴더의 쓰기 권한과 남은 저장 공간을 확인하세요."
+
+
+def copy_database(engine, target):
+    with engine.connect() as source, closing(sqlite3.connect(target)) as dest:
+        source.connection.driver_connection.backup(dest)
+        dest.execute("PRAGMA journal_mode=DELETE")
+
+
+def save_backup(engine):
+    source = Path(engine.url.database)
+    folder = source.parent / "backup"
+    folder.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix=".epms-", dir=folder) as temp:
+        pending = Path(temp) / source.name
+        copy_database(engine, pending)
+        stamp = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d_%H-%M-%S_%f")
+        target = folder / f"{source.stem}_{stamp}{source.suffix}"
+        pending.rename(target)
+    return target
 
 
 def engine_for(path=None):

@@ -5,14 +5,21 @@ Set-Location $PSScriptRoot
 $appName = "공동정산 수출실적 관리"
 $distPath = Join-Path $OutputRoot "desktop"
 $variant = "portable"
+$zipSuffix = "Portable"
 $guide = "docs/WINDOWS_PORTABLE.txt"
-if ($Lite) { throw "배포본은 단일 통합판으로 변경되었습니다. -Lite 없이 실행하세요." }
-$runtime = (Resolve-Path -LiteralPath $WebViewRuntime).Path
-$runtimeExe = Join-Path $runtime "msedgewebview2.exe"
-if (!(Test-Path -LiteralPath $runtimeExe -PathType Leaf)) { throw "WebView2 x64 고정 런타임의 압축을 먼저 풀어 주세요." }
-$signature = Get-AuthenticodeSignature -LiteralPath $runtimeExe
-if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
-    throw "Microsoft WebView2 실행 파일 서명을 확인할 수 없습니다."
+if ($Lite) {
+    $distPath = Join-Path $OutputRoot "lite-desktop"
+    $variant = "lite"
+    $zipSuffix = "Lite"
+    $guide = "docs/WINDOWS_LITE.txt"
+} else {
+    $runtime = (Resolve-Path -LiteralPath $WebViewRuntime).Path
+    $runtimeExe = Join-Path $runtime "msedgewebview2.exe"
+    if (!(Test-Path -LiteralPath $runtimeExe -PathType Leaf)) { throw "WebView2 x64 고정 런타임의 압축을 먼저 풀어 주세요." }
+    $signature = Get-AuthenticodeSignature -LiteralPath $runtimeExe
+    if ($signature.Status -ne "Valid" -or $signature.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
+        throw "Microsoft WebView2 실행 파일 서명을 확인할 수 없습니다."
+    }
 }
 $packageTarget = [System.IO.Path]::GetFullPath((Join-Path $distPath $appName))
 $allowedOutput = [System.IO.Path]::GetFullPath($OutputRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
@@ -51,14 +58,14 @@ Copy-Item -LiteralPath "docs/SUPPORT_BUDGET_WORKFLOW.md" -Destination $packageDi
 Copy-Item -LiteralPath "docs/MONTHLY_REPORT_WORKFLOW.md" -Destination $packageDir
 Copy-Item -LiteralPath "docs/MONTHLY_WORKFLOW_GUIDE.md" -Destination $packageDir
 Copy-Item -LiteralPath "docs/OPEN_SOURCE_COMPLIANCE.md" -Destination "$distPath/$appName/오픈소스 검토 안내.md"
-Copy-Item -LiteralPath "docs/RELEASE_2_0_6.md" -Destination "$packageDir/RELEASE_NOTES.md"
+Copy-Item -LiteralPath "docs/RELEASE_2_0_7.md" -Destination "$packageDir/RELEASE_NOTES.md"
 & $Python -m epms.packaging_checks $variant --webview $WebViewRuntime --output (Join-Path $packageDir "build-info.json")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Python -m epms.oss_inventory "$distPath/$appName" $variant --analysis (Join-Path $OutputRoot "work/$variant/EPMS/Analysis-00.toc")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $version = (Get-Content -LiteralPath package.json -Raw -Encoding UTF8 | ConvertFrom-Json).version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "package.json의 릴리스 버전을 확인하세요." }
-$zip = Join-Path $OutputRoot "EPMS-Windows-x64-v$version.zip"
+$zip = Join-Path $OutputRoot "EPMS-Windows-x64-$zipSuffix-v$version.zip"
 & $Python -m zipfile -c $zip "$distPath/$appName"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content -Encoding ascii "$zip.sha256"

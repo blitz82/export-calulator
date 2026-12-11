@@ -141,6 +141,8 @@ nav a:hover { background:#345e47; color:#fff; }
 nav a.active { background:#e5f0e8; color:#173d2b; box-shadow:inset 3px 0 #8bbb99; }
 aside .help-mark { color:#e5f0e8; border-color:#a9c5b1; }
 .exit-button { width:100%; }
+.sidebar-actions { display:grid; gap:8px; }
+.sidebar-actions p { margin:0; overflow-wrap:anywhere; }
 aside a:focus-visible, aside .help-tip:focus-visible { outline:2px solid #e5f0e8; outline-offset:2px; }
 .metric-link, .ledger-workspace, .menu-items { box-shadow:none; }
 .ag-cell.cell-error { box-shadow:inset 3px 0 #111; }

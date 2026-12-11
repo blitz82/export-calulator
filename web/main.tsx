@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { HashRouter, Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
@@ -424,7 +424,9 @@ const referenceDescriptions:Record<string,string>={'/members':'회원사명·사
 
 function App() {
   const sorting=useQuery({queryKey:['sorting-capabilities'],queryFn:()=>get<{feature_enabled:boolean}>('sorting-capabilities')})
+  const backup = useAction()
   const shutdown = useAction()
+  const exitDialog = useRef<HTMLDialogElement>(null)
   const [exited,setExited] = useState(false)
   const location=useLocation()
   const office=useQuery({queryKey:['office'],queryFn:()=>get<{item:Org|null;choices:Org[]}>('office')})
@@ -437,15 +439,34 @@ function App() {
   if (exited) return <main className="content"><p role="status">프로그램이 종료되었습니다. 이 탭을 닫아 주세요.</p></main>
   return <WorkflowProvider key={org?.id??0} org={org?.id??0}><div className="layout"><aside><div className="sidebar-content"><div className="brand"><div><b>공동정산 수출실적</b><small>통합조직 업무시스템</small></div></div>
     <WorkMenu/>
-    <footer><button className="exit-button danger" type="button" disabled={shutdown.busy} onClick={()=>{
-      if (!window.confirm('프로그램을 종료하시겠습니까? 저장하지 않은 변경사항은 사라집니다.')) return
-      void shutdown.run(async()=>{
-        await send('shutdown')
-        setExited(true)
-        return ''
-      })
-    }}>{shutdown.busy?'종료 중…':'프로그램 종료'}</button>
-    {shutdown.status&&!shutdown.busy&&<p role="alert">{shutdown.status}</p>}</footer></div></aside>
+    <footer className="sidebar-actions">
+      <button type="button" disabled={backup.busy||shutdown.busy} onClick={()=>void backup.run(async()=>{
+        const {path} = await send<{path:string}>('backup')
+        return `백업 파일을 저장했습니다. ${path}`
+      })}>{backup.busy?'백업 중…':'백업하기'}</button>
+      {backup.status&&!backup.busy&&<p role="status">{backup.status}</p>}
+      <button className="exit-button danger" type="button" disabled={backup.busy||shutdown.busy}
+        onClick={()=>exitDialog.current?.showModal()}>{shutdown.busy?'종료 중…':'프로그램 종료'}</button>
+      {shutdown.status&&!shutdown.busy&&<p role="alert">{shutdown.status}</p>}
+    </footer></div></aside>
+    <dialog className="reset-dialog" ref={exitDialog} aria-labelledby="exit-question" aria-describedby="exit-description">
+      <h2 id="exit-question">작업내용을 백업하시겠습니까?</h2>
+      <p id="exit-description">DB에 저장된 작업내용이 백업됩니다. 저장하지 않은 변경사항은 종료할 때 사라집니다.</p>
+      <form method="dialog" onSubmit={event=>{
+        event.preventDefault()
+        const choice = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+        if (choice !== 'yes' && choice !== 'no') return
+        exitDialog.current?.close()
+        void shutdown.run(async()=>{
+          await send('shutdown', {backup:choice==='yes'})
+          setExited(true)
+          return ''
+        })
+      }}>
+        <button value="yes" autoFocus>예</button>{' '}
+        <button value="no">아니오</button>
+      </form>
+    </dialog>
     <main><header><div>공동정산 수출실적 관리</div><span>품목 : <strong>{org?.name??'설정 필요'}</strong></span></header>
       <div className="content">{(office.isError||fields.isError) && <p role="alert">서버 연결을 확인하세요.</p>}
       {org&&sorting.data?.feature_enabled&&<WorkflowBar org={org.id}/>}<WorkflowRoute>{referenceDescriptions[location.pathname]&&<p className="panel reference-guidance">{referenceDescriptions[location.pathname]}</p>}<Routes>{menus.map(([path,label])=><Route key={path} path={path} element={<>

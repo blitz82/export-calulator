@@ -1,9 +1,10 @@
 import json
+import logging
 import os
 import secrets
+import sqlite3
 import sys
 from collections import defaultdict
-from contextlib import closing
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote
@@ -49,6 +50,10 @@ class Policy(BaseModel):
 
 class ResetLedger(BaseModel):
     confirmation: str
+
+
+class ShutdownOptions(BaseModel):
+    backup: bool
 
 
 class OcrRow(BaseModel):
@@ -101,11 +106,21 @@ def create_app(path=None):
     def session():
         return {"token": token}
 
+    @app.post("/api/backup")
+    def save_backup():
+        try:
+            return {"path": str(store.save_backup(db))}
+        except (OSError, sqlite3.Error):
+            logging.exception("DB 백업 저장 실패")
+            fail(store.BACKUP_ERROR, 500)
+
     @app.post("/api/shutdown")
-    def shutdown(tasks: BackgroundTasks):
+    def shutdown(tasks: BackgroundTasks, options: ShutdownOptions | None = None):
         stop = getattr(app.state, "shutdown", None)
         if stop is None:
             fail("이 실행 환경에서는 화면에서 프로그램을 종료할 수 없습니다.", 409)
+        if options and options.backup:
+            save_backup()
         tasks.add_task(stop)
         return {"ok": True}
 
@@ -896,17 +911,11 @@ def create_app(path=None):
 
     @app.get("/api/backup")
     def backup():
-        import sqlite3
         from tempfile import TemporaryDirectory
 
         with TemporaryDirectory() as temp:
             target = Path(temp) / "epms.db"
-            with db.connect() as conn:
-                dest = sqlite3.connect(target)
-                try:
-                    conn.connection.driver_connection.backup(dest)
-                finally:
-                    dest.close()
+            store.copy_database(db, target)
             return download(target.read_bytes(), "공동정산 수출실적 관리_백업.db", "application/octet-stream")
 
     def final_blocker(conn, org, run, annual=False):

@@ -4,6 +4,7 @@ import hashlib
 import logging
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -18,6 +19,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--ocr-worker
     sys.exit(0)
 
 from epms.api import create_app
+from epms import store
 
 
 WEBVIEW2_DOWNLOAD = "https://developer.microsoft.com/microsoft-edge/webview2/#download"
@@ -114,7 +116,31 @@ def desktop(app, server, listener, port):
             raise RuntimeError("로컬 업무 서버를 시작할 수 없습니다.")
         window = webview.create_window("공동정산 수출실적 관리", f"http://127.0.0.1:{port}/",
                                        width=1280, height=850, min_size=(820, 570))
-        app.state.shutdown = window.destroy
+        approved = threading.Event()
+
+        def close_from_menu():
+            approved.set()
+            window.destroy()
+
+        def confirm_window_close():
+            if approved.is_set():
+                return True
+            owner = ctypes.c_void_p(window.native.Handle.ToInt64())
+            choice = ctypes.windll.user32.MessageBoxW(
+                owner, "작업내용을 백업하시겠습니까?", "프로그램 종료", 0x24
+            )
+            if choice == 6:
+                try:
+                    store.save_backup(app.state.db)
+                except (OSError, sqlite3.Error):
+                    logging.exception("종료 중 DB 백업 저장 실패")
+                    ctypes.windll.user32.MessageBoxW(owner, store.BACKUP_ERROR, "백업 오류", 0x10)
+                    return False
+                return True
+            return choice == 7
+
+        window.events.closing += confirm_window_close
+        app.state.shutdown = close_from_menu
         webview.start(gui="edgechromium")
     finally:
         server.should_exit = True
